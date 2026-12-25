@@ -12,6 +12,8 @@ var angular_vel_local: Vector3 = Vector3.ZERO
 var current_throttle: float = 0.0  # Parte a motore al minimo (0% di spinta)
 var current_brake: float = 0.0     # Pressione progressiva sui freni delle ruote principali (0..1)
 var current_flap: float = 0.0      # Estensione dei flap (0.0 = retratti, 1.0 = estesi al 100%)
+var gear_deployed: bool = true     # Comando carrello (true = esteso, false = retratto)
+var current_gear: float = 1.0      # Corsa attuale carrello (1.0 = esteso e bloccato, 0.0 = retratto)
 var current_fuel: float = 100.0    # Carburante residuo (litri)
 var is_refueling: bool = false     # Vero se l'aereo è all'interno della zona di rifornimento
 var current_pitch_input: float = 0.0
@@ -34,17 +36,22 @@ signal telemetry_updated(
 	is_braking: bool,
 	is_stalling: bool
 )
+signal camera_mode_changed(is_first_person: bool)
+signal gear_state_changed(deployed: bool, progress: float)
 
 const PropellerAudioScript := preload("res://audio/propeller_audio.gd")
+const FlightFoleyAudioScript := preload("res://audio/flight_foley_audio.gd")
 const ProceduralPiperVisualsScript := preload("res://aircraft/procedural_piper_visuals.gd")
 const ThrustModels := preload("res://aircraft/thrust_models.gd")
 
-var original_spring_z: float = -14.5
+var original_spring_length: float = 15.5
 var original_spring_y: float = 2.4
 var prop_audio: Node = null
+var foley_audio: FlightFoleyAudioScript = null
 var visual_root: Node3D = null
 var body_contact_points: Array[Vector3] = []
 var wheel_visuals: Array[Node3D] = []
+var wheel_rest_pos: Array[Vector3] = []
 var wheel_spin_nodes: Array[Node3D] = []
 var wheel_smoke: Array[CPUParticles3D] = []
 var wingtip_trails: Array[CPUParticles3D] = []
@@ -64,6 +71,19 @@ var right_flap_pivot: Node3D = null
 var elevator_pivot: Node3D = null
 var rudder_pivots: Array[Node3D] = []
 var afterburner_nodes: Array[Node3D] = []
+
+# Telecamera e strumenti animati del cockpit (Prima Persona)
+var is_first_person: bool = false
+var cockpit_camera_pivot: Node3D = null
+var cockpit_camera: Camera3D = null
+var cockpit_base_pos: Vector3 = Vector3(0.0, 0.66, 1.10)
+var cockpit_camera_mount: Node3D = null
+var cockpit_stick_pivot: Node3D = null
+var cockpit_throttle_pivot: Node3D = null
+var cockpit_asi_needle: Node3D = null
+var cockpit_alt_needle: Node3D = null
+var cockpit_rpm_needle: Node3D = null
+var cockpit_att_ball: Node3D = null
 
 func _ready() -> void:
 	if not stats:
@@ -89,12 +109,19 @@ func _ready() -> void:
 		global_transform.basis = Basis.from_euler(Vector3(-rest_pitch_rad, current_yaw, 0.0))
 
 	if spring_arm:
-		original_spring_z = spring_arm.position.z
+		spring_arm.add_excluded_object(get_rid())
+		original_spring_length = spring_arm.spring_length
 		original_spring_y = spring_arm.position.y
+		spring_arm.position.z = 0.0
+		spring_arm.rotation.y = PI
 
 	_setup_aircraft_visuals()
+	if visual_root and visual_root.has_method("set_gear_state"):
+		visual_root.set_gear_state(current_gear)
+	_setup_cockpit_camera()
 	_setup_body_contact_points()
 	_setup_engine_audio()
+	_setup_foley_audio()
 
 # Carica la scena 3D definita in PlaneData o usa il modello procedurale Piper come fallback
 func _setup_aircraft_visuals() -> void:
@@ -119,6 +146,7 @@ func _setup_aircraft_visuals() -> void:
 # Collega automaticamente i pivot standard presenti in visual_root (per modelli procedurali o Blender/GLTF)
 func _bind_visual_nodes() -> void:
 	wheel_visuals.clear()
+	wheel_rest_pos.clear()
 	wheel_spin_nodes.clear()
 	wheel_smoke.clear()
 	wingtip_trails.clear()
@@ -148,7 +176,9 @@ func _bind_visual_nodes() -> void:
 		prop_blur_mat = visual_root.prop_blur_mat
 
 	for i in range(3):
-		wheel_visuals.append(visual_root.find_child("Wheel%d" % i, true, false) as Node3D)
+		var w_node := visual_root.find_child("Wheel%d" % i, true, false) as Node3D
+		wheel_visuals.append(w_node)
+		wheel_rest_pos.append(w_node.position if w_node else Vector3.ZERO)
 		wheel_spin_nodes.append(visual_root.find_child("WheelSpin%d" % i, true, false) as Node3D)
 		wheel_smoke.append(visual_root.find_child("WheelSmoke%d" % i, true, false) as CPUParticles3D)
 
@@ -156,6 +186,69 @@ func _bind_visual_nodes() -> void:
 		var trail := visual_root.find_child("WingtipTrail%d" % i, true, false) as CPUParticles3D
 		if trail:
 			wingtip_trails.append(trail)
+
+	cockpit_camera_mount = visual_root.find_child("CockpitCameraMount", true, false) as Node3D
+	cockpit_stick_pivot = visual_root.find_child("CockpitStick", true, false) as Node3D
+	cockpit_throttle_pivot = visual_root.find_child("CockpitThrottle", true, false) as Node3D
+	cockpit_asi_needle = visual_root.find_child("CockpitNeedleASI", true, false) as Node3D
+	cockpit_alt_needle = visual_root.find_child("CockpitNeedleALT", true, false) as Node3D
+	cockpit_rpm_needle = visual_root.find_child("CockpitNeedleRPM", true, false) as Node3D
+	cockpit_att_ball = visual_root.find_child("CockpitAttitudeBall", true, false) as Node3D
+
+func _setup_cockpit_camera() -> void:
+	cockpit_base_pos = cockpit_camera_mount.position if cockpit_camera_mount else stats.cockpit_camera_offset
+	cockpit_camera_pivot = Node3D.new()
+	cockpit_camera_pivot.name = "CockpitCameraPivot"
+	cockpit_camera_pivot.position = cockpit_base_pos
+	cockpit_camera_pivot.rotation = Vector3(0.0, PI, 0.0)
+	add_child(cockpit_camera_pivot)
+
+	cockpit_camera = Camera3D.new()
+	cockpit_camera.name = "CockpitCamera"
+	cockpit_camera.fov = stats.cockpit_fov
+	cockpit_camera.near = 0.04
+	cockpit_camera.far = camera.far if camera else 4000.0
+	cockpit_camera.current = false
+	cockpit_camera_pivot.add_child(cockpit_camera)
+
+	if camera:
+		camera.current = true
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_camera"):
+		toggle_camera_mode()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_gear"):
+		toggle_gear()
+		get_viewport().set_input_as_handled()
+
+func toggle_gear() -> void:
+	if not stats or not stats.has_retractable_gear:
+		return
+	# Weight-on-Wheels (squat switch): impedisce la retrazione mentre le ruote poggiano a terra
+	if gear_deployed:
+		var main_on_ground: bool = wheel_was_grounded[0] or wheel_was_grounded[1]
+		var aux_on_ground: bool = stats.retractable_aux_gear and wheel_was_grounded[2]
+		if main_on_ground or aux_on_ground:
+			return
+	gear_deployed = not gear_deployed
+	gear_state_changed.emit(gear_deployed, current_gear)
+	if foley_audio and foley_audio.has_method("play_gear_toggle"):
+		foley_audio.play_gear_toggle(gear_deployed)
+
+func toggle_camera_mode() -> void:
+	set_first_person(not is_first_person)
+
+func set_first_person(enabled: bool) -> void:
+	is_first_person = enabled
+	if cockpit_camera:
+		cockpit_camera.current = enabled
+	if camera:
+		camera.current = not enabled
+	if enabled and cockpit_camera_pivot:
+		cockpit_camera_pivot.position = cockpit_base_pos
+		cockpit_camera_pivot.rotation = Vector3(0.0, PI, 0.0)
+	camera_mode_changed.emit(is_first_person)
 
 func _setup_body_contact_points() -> void:
 	body_contact_points.clear()
@@ -189,6 +282,10 @@ func _setup_engine_audio() -> void:
 		prop_audio = PropellerAudioScript.new()
 	if prop_audio:
 		add_child(prop_audio)
+
+func _setup_foley_audio() -> void:
+	foley_audio = FlightFoleyAudioScript.new()
+	add_child(foley_audio)
 
 # Aggiorna in tempo reale tutte le superfici di controllo animate, l'elica/postbruciatori, le ruote e gli effetti particellari
 func _update_aircraft_visuals(delta: float, forward_spd: float, aoa_deg: float, wheels_on_ground: int, braking: bool, afterburner_ratio: float = 0.0) -> void:
@@ -234,9 +331,15 @@ func _update_aircraft_visuals(delta: float, forward_spd: float, aoa_deg: float, 
 		var steer_vis_sign: float = -1.0 if stats.aux_gear_z < 0.0 else 1.0
 		wheel_visuals[2].rotation.y = current_rudder_input * steer_vis_sign * deg_to_rad(28.0)
 
-	# 5. Rotazione delle ruote sul proprio asse X quando toccano o scorrono
+	# 5. Animazione carrello retraibile + rotazione delle ruote sul proprio asse X
+	if visual_root and visual_root.has_method("set_gear_state"):
+		visual_root.set_gear_state(current_gear)
+
 	for i in range(wheel_spin_nodes.size()):
 		if wheel_spin_nodes[i] == null:
+			continue
+		var is_wheel_retractable: bool = stats.has_retractable_gear and (i < 2 or stats.retractable_aux_gear)
+		if is_wheel_retractable and current_gear < 0.1:
 			continue
 		var w_rad: float = 0.22 if i == 2 else 0.36
 		var spin_rate: float = (forward_spd / w_rad) if wheel_was_grounded[i] else (forward_spd * 0.2)
@@ -248,6 +351,27 @@ func _update_aircraft_visuals(delta: float, forward_spd: float, aoa_deg: float, 
 	var show_trails: bool = (wheels_on_ground == 0 and forward_spd > 15.0 and (abs(aoa_deg) > 8.5 or abs(angular_vel_local.x) > 0.35))
 	for trail in wingtip_trails:
 		trail.emitting = show_trails
+
+	# 7. Comandi e strumenti 3D del cockpit (cloche, manetta, lancette)
+	if cockpit_stick_pivot:
+		cockpit_stick_pivot.rotation.x = -current_pitch_input * deg_to_rad(18.0)
+		cockpit_stick_pivot.rotation.z = -current_roll_input * deg_to_rad(18.0)
+	if cockpit_throttle_pivot:
+		cockpit_throttle_pivot.rotation.x = lerp(deg_to_rad(-28.0), deg_to_rad(28.0), current_throttle)
+	if cockpit_asi_needle:
+		var max_kmh: float = max(140.0, stats.cruise_speed * 3.6 * 1.7)
+		var spd_ratio: float = clamp((forward_spd * 3.6) / max_kmh, 0.0, 1.0)
+		cockpit_asi_needle.rotation.z = deg_to_rad(-135.0 + spd_ratio * 270.0)
+	if cockpit_alt_needle:
+		var alt_turns: float = fmod(max(0.0, global_position.y) / 1000.0, 1.0)
+		cockpit_alt_needle.rotation.z = alt_turns * TAU
+	if cockpit_rpm_needle:
+		cockpit_rpm_needle.rotation.z = deg_to_rad(-120.0 + current_throttle * 240.0)
+	if cockpit_att_ball:
+		var pitch_rad: float = asin(clamp(global_transform.basis.z.y, -1.0, 1.0))
+		var roll_rad: float = atan2(global_transform.basis.x.y, global_transform.basis.y.y)
+		cockpit_att_ball.rotation.x = clamp(-pitch_rad, deg_to_rad(-45.0), deg_to_rad(45.0))
+		cockpit_att_ball.rotation.z = -roll_rad
 
 func _get_wheel_positions() -> Array[Vector3]:
 	return [
@@ -388,9 +512,17 @@ func _physics_process(delta: float) -> void:
 	var engine_thrust: float = ThrustModels.compute_thrust(stats.thrust_model, current_throttle, forward_speed, stats) if engine_active else 0.0
 	var afterburner_ratio: float = ThrustModels.get_afterburner_ratio(stats.thrust_model, current_throttle, stats) if engine_active else 0.0
 
-	# Controllo Flap, Beccheggio, Rollio e Timone/Sterzo
+	# Controllo Flap, Carrello, Beccheggio, Rollio e Timone/Sterzo
 	var flap_delta: float = Input.get_axis("flaps_retract", "flaps_extend")
 	current_flap = clamp(current_flap + flap_delta * stats.flap_speed * delta, 0.0, 1.0)
+
+	var target_gear: float = 1.0 if (not stats.has_retractable_gear or gear_deployed) else 0.0
+	var prev_gear: float = current_gear
+	current_gear = move_toward(current_gear, target_gear, stats.gear_retract_speed * delta)
+	if current_gear != prev_gear:
+		gear_state_changed.emit(gear_deployed, current_gear)
+		if (current_gear == 0.0 or current_gear == 1.0) and foley_audio and foley_audio.has_method("play_gear_lock"):
+			foley_audio.play_gear_lock(current_gear > 0.5)
 
 	var target_pitch_in: float = _apply_input_curve(Input.get_axis("pitch_down", "pitch_up"))
 	if stats.invert_joy_pitch:
@@ -517,6 +649,8 @@ func _physics_process(delta: float) -> void:
 	var cl_cruise: float = TAU * sin(alpha0)
 	var induced_cruise_drag: float = (stats.gravity / max(0.2, cos(gamma))) * (cl_cruise / max(0.5, PI * wing_e * wing_ar))
 	var parasite_cd: float = max(0.00015, (stats.cruise_thrust - induced_cruise_drag) / cruise_sq)
+	if stats.has_retractable_gear:
+		parasite_cd += stats.gear_drag_factor * current_gear
 	var drag_local: Vector3 = -v_loc * (parasite_cd * v_loc.length())
 	var F_flight_local: Vector3 = F_aero_local + thrust_local + drag_local
 
@@ -545,6 +679,8 @@ func _physics_process(delta: float) -> void:
 
 	var wheels_on_ground: int = 0
 	var wheel_smoke_active: Array[bool] = [false, false, false]
+	var peak_strut_vel: float = 0.0
+	var max_gear_load: float = 0.0
 
 	for step_idx in range(PHYSICS_SUBSTEPS):
 		var is_last_step: bool = (step_idx == PHYSICS_SUBSTEPS - 1)
@@ -556,6 +692,13 @@ func _physics_process(delta: float) -> void:
 		wheels_on_ground = 0
 
 		for i in range(wheel_positions.size()):
+			var is_wheel_retractable: bool = stats.has_retractable_gear and (i < 2 or stats.retractable_aux_gear)
+			if is_wheel_retractable and current_gear < 0.85:
+				wheel_was_grounded[i] = false
+				if is_last_step and i < wheel_visuals.size() and wheel_visuals[i] and i < wheel_rest_pos.size():
+					wheel_visuals[i].position.y = wheel_rest_pos[i].y
+				continue
+
 			var w_loc: Vector3 = wheel_positions[i]
 			var w_glob: Vector3 = global_position + (global_transform.basis * w_loc)
 			var gnd_info: Dictionary = wheel_gnd_cache[i]
@@ -563,11 +706,10 @@ func _physics_process(delta: float) -> void:
 			var w_ground_normal: Vector3 = gnd_info["normal"]
 			var penetration: float = (w_ground_pos - w_glob).dot(w_ground_normal)
 			var is_aux: bool = (i == 2)
-			var w_radius: float = 0.22 if is_aux else 0.35
 
-			if is_last_step and i < wheel_visuals.size() and wheel_visuals[i]:
+			if is_last_step and i < wheel_visuals.size() and wheel_visuals[i] and i < wheel_rest_pos.size():
 				var vis_comp: float = clamp(penetration, 0.0, stats.suspension_travel)
-				wheel_visuals[i].position.y = w_loc.y + w_radius + vis_comp
+				wheel_visuals[i].position.y = wheel_rest_pos[i].y + vis_comp
 
 			if penetration > 0.0:
 				wheels_on_ground += 1
@@ -581,6 +723,8 @@ func _physics_process(delta: float) -> void:
 				if not wheel_was_grounded[i] and sink_speed > 0.35:
 					last_touchdown_vy = sink_speed
 					spinup_scrub = clamp(sink_speed * 0.25, 0.0, 1.2)
+					if foley_audio:
+						foley_audio.play_touchdown(sink_speed, Vector2(v_w_glob.x, v_w_glob.z).length(), is_aux)
 					if sink_speed > 2.2:
 						var jolt: float = clamp((sink_speed - 1.5) * 0.35, 0.2, 1.8)
 						camera_impact_jolt = max(camera_impact_jolt, jolt)
@@ -598,6 +742,8 @@ func _physics_process(delta: float) -> void:
 				var f_spring: float = stats.suspension_stiffness * normal_stroke
 				if bottom_out_excess > 0.0:
 					f_spring += stats.suspension_stiffness * stats.bottom_out_multiplier * bottom_out_excess
+					if foley_audio:
+						foley_audio.play_suspension_bottom_out(bottom_out_excess)
 					camera_impact_jolt = max(camera_impact_jolt, clamp(bottom_out_excess * 5.0, 0.3, 1.8))
 					impact_warning_text = "💥 FINECORSA SOSPENSIONE! IMPATTO VIOLENTO!"
 					impact_warning_timer = 3.0
@@ -611,6 +757,9 @@ func _physics_process(delta: float) -> void:
 					f_damper = -stats.suspension_damping * stats.suspension_rebound_ratio * v_n
 
 				var f_up: float = max(0.0, f_spring + f_damper)
+				if abs(v_n) > abs(peak_strut_vel):
+					peak_strut_vel = v_n
+				max_gear_load = max(max_gear_load, f_up)
 				var f_normal_glob: Vector3 = w_ground_normal * f_up
 
 				# 3) Attrito pneumatico nel piano tangente al suolo, proporzionale al carico normale f_up (Coulomb)
@@ -638,7 +787,7 @@ func _physics_process(delta: float) -> void:
 				var f_roll_mag: float = -clamp(v_lon * 2.0, -1.0, 1.0) * 0.015 * f_up
 				var f_brake_mag: float = 0.0
 				if not is_aux:
-					var mu_brake: float = 0.55 * (stats.wheel_brake_power / 1.6)
+					var mu_brake: float = 0.34 * (stats.wheel_brake_power / 1.6)
 					f_brake_mag = -clamp(v_lon * 1.5, -1.0, 1.0) * current_brake * mu_brake * f_up
 				var f_lon_mag: float = f_roll_mag + f_brake_mag
 
@@ -671,6 +820,8 @@ func _physics_process(delta: float) -> void:
 			var bp_pen: float = bp_gnd_cache[bp_idx] - bp_glob.y
 			if bp_pen > 0.0:
 				has_structural_contact = true
+				if foley_audio:
+					foley_audio.play_structural_impact(bp_pen)
 				var v_bp_loc: Vector3 = v_loc + angular_vel_local.cross(bp_loc)
 				var v_bp_glob: Vector3 = global_transform.basis * v_bp_loc
 				# Risposta fortemente smorzata in estensione: impedisce all'aereo di rimbalzare a molla verso l'alto
@@ -750,6 +901,11 @@ func _physics_process(delta: float) -> void:
 		prop_audio.set_engine_state(audio_throttle, max(0.0, v_loc.z))
 		if prop_audio.has_method("set_afterburner"):
 			prop_audio.set_afterburner(afterburner_ratio)
+	if foley_audio:
+		var airspeed_len: float = velocity.length()
+		var slip_ratio: float = clamp(abs(v_loc.x) / max(5.0, airspeed_len), 0.0, 1.0)
+		foley_audio.update_suspension(delta, peak_strut_vel, max_gear_load / max(1.0, stats.gravity))
+		foley_audio.update_airflow(delta, airspeed_len, stats.cruise_speed, avg_aoa_deg, stall_intensity, slip_ratio, angular_vel_local.length())
 	update_camera(delta, wing_bank, current_pitch_input, current_rudder_input, velocity.length(), stall_intensity, look_input)
 	var altitude_msl: float = global_position.y
 	var pitch_rad: float = asin(clamp(global_transform.basis.z.y, -1.0, 1.0))
@@ -771,12 +927,10 @@ func _physics_process(delta: float) -> void:
 	)
 
 func update_camera(delta: float, wing_bank: float, pitch_input: float, rudder_input: float, speed: float, stall_intensity: float, look_input: Vector2) -> void:
-	if not camera or not spring_arm or not stats:
+	if not stats:
 		return
 
 	var speed_ratio: float = clamp(speed / max(1.0, stats.cruise_speed), 0.5, 1.6)
-	var target_fov: float = lerp(stats.base_fov, stats.boost_fov, clamp((speed_ratio - 0.8) * 1.4, 0.0, 1.2))
-	camera.fov = lerp(camera.fov, target_fov, 4.0 * delta)
 
 	buffet_time += delta * 28.0
 	var jolt_y: float = sin(buffet_time * 1.7) * camera_impact_jolt * 0.45
@@ -784,17 +938,57 @@ func update_camera(delta: float, wing_bank: float, pitch_input: float, rudder_in
 	var buffet_y: float = (sin(buffet_time) * stall_intensity * stats.stall_buffet_strength) + jolt_y
 	var buffet_roll: float = (cos(buffet_time * 1.3) * stall_intensity * (stats.stall_buffet_strength * 0.4)) + jolt_roll
 
+	if is_first_person:
+		if not cockpit_camera or not cockpit_camera_pivot:
+			return
+		var fp_fov: float = stats.cockpit_fov + clamp((speed_ratio - 0.85) * 6.0, 0.0, 7.0)
+		cockpit_camera.fov = lerp(cockpit_camera.fov, fp_fov, 4.0 * delta)
+
+		var max_yaw: float = deg_to_rad(stats.cockpit_max_yaw_deg)
+		var max_up: float = deg_to_rad(stats.cockpit_max_pitch_up_deg)
+		var max_down: float = deg_to_rad(stats.cockpit_max_pitch_down_deg)
+		var target_yaw: float = PI + clamp(look_input.x * max_yaw, -max_yaw, max_yaw)
+		var target_pitch: float = (-look_input.y * max_up) if look_input.y < 0.0 else (-look_input.y * max_down)
+		target_pitch = clamp(target_pitch, -max_down, max_up)
+
+		cockpit_camera_pivot.rotation.y = lerp(cockpit_camera_pivot.rotation.y, target_yaw, 8.0 * delta)
+		cockpit_camera_pivot.rotation.x = lerp(cockpit_camera_pivot.rotation.x, target_pitch, 8.0 * delta)
+		cockpit_camera_pivot.rotation.z = lerp(cockpit_camera_pivot.rotation.z, clamp(buffet_roll * 0.35, -0.05, 0.05), 10.0 * delta)
+
+		var head_shake_y: float = clamp(buffet_y * 0.08, -0.035, 0.035)
+		cockpit_camera_pivot.position = cockpit_camera_pivot.position.lerp(
+			cockpit_base_pos + Vector3(0.0, head_shake_y, 0.0),
+			14.0 * delta
+		)
+		return
+
+	if not camera or not spring_arm:
+		return
+
+	var target_fov: float = lerp(stats.base_fov, stats.boost_fov, clamp((speed_ratio - 0.8) * 1.4, 0.0, 1.2))
+	camera.fov = lerp(camera.fov, target_fov, 4.0 * delta)
+
 	var target_roll_offset: float = (wing_bank * stats.horizon_stabilization) + buffet_roll
 	spring_arm.rotation.z = lerp(spring_arm.rotation.z, target_roll_offset, 5.0 * delta)
 
-	var target_pitch_offset: float = (pitch_input * stats.pitch_stabilization) + (look_input.y * 0.5)
+	var max_look_rad: float = deg_to_rad(stats.camera_max_look_deg)
+
+	var target_pitch_offset: float = clamp(
+		(pitch_input * stats.pitch_stabilization) + (look_input.y * max_look_rad),
+		-max_look_rad,
+		max_look_rad
+	)
 	spring_arm.rotation.x = lerp(spring_arm.rotation.x, target_pitch_offset, 4.0 * delta)
 
-	var target_yaw_offset: float = PI + (rudder_input * stats.yaw_stabilization) + (look_input.x * 1.2)
-	spring_arm.rotation.y = lerp_angle(spring_arm.rotation.y, target_yaw_offset, 5.0 * delta)
+	var target_yaw_offset: float = PI + clamp(
+		(rudder_input * stats.yaw_stabilization) + (look_input.x * max_look_rad),
+		-max_look_rad,
+		max_look_rad
+	)
+	spring_arm.rotation.y = lerp(spring_arm.rotation.y, target_yaw_offset, 5.0 * delta)
 
 	var target_y: float = original_spring_y + (pitch_input * 0.55) + buffet_y
 	spring_arm.position.y = lerp(spring_arm.position.y, target_y, 6.0 * delta)
 
-	var target_z: float = original_spring_z - ((speed_ratio - 1.0) * 2.2)
-	spring_arm.position.z = lerp(spring_arm.position.z, target_z, 3.0 * delta)
+	var target_length: float = original_spring_length + ((speed_ratio - 1.0) * 2.2)
+	spring_arm.spring_length = lerp(spring_arm.spring_length, target_length, 3.0 * delta)

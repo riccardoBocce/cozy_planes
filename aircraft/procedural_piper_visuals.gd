@@ -43,25 +43,45 @@ func build(stats: PlaneData, wheel_positions: Array[Vector3]) -> void:
 	var mat_control := _make_mat(Color(0.92, 0.48, 0.10), 0.45, 0.05) # Arancio caldo per superfici mobili
 	var mat_dark := _make_mat(Color(0.15, 0.16, 0.18), 0.5, 0.15)
 	var mat_metal := _make_mat(Color(0.32, 0.34, 0.38), 0.35, 0.65)
-	var mat_glass := _make_mat(Color(0.20, 0.34, 0.46, 0.58), 0.15, 0.35, true)
+	var mat_glass := _make_mat(Color(0.20, 0.34, 0.46, 0.22), 0.10, 0.35, true)
 	var mat_tire := _make_mat(Color(0.12, 0.12, 0.13), 0.85, 0.0)
 
-	# 1. FUSOLIERA, CABINA VETRATA E MOTORE BOXER ANTERIORE
-	_add_box(self, Vector3(1.15, 1.05, 3.0), Vector3(0.0, -0.05, 1.4), mat_yellow) # Sezione centrale cabina
+	# 1. FUSOLIERA (CABINA CAVA PER COCKPIT 1P), VETRATE CON MONTANTI E MOTORE BOXER
+	# Guscio esterno cabina cavo (z: -0.10 .. +2.90, x: ±0.575, y: -0.575 .. +0.475)
+	_add_box(self, Vector3(1.15, 0.24, 3.0), Vector3(0.0, -0.455, 1.4), mat_yellow)     # Pavimento/pancia
+	_add_box(self, Vector3(0.08, 0.82, 3.0), Vector3(0.535, 0.06, 1.4), mat_yellow)     # Fiancata sinistra
+	_add_box(self, Vector3(0.08, 0.82, 3.0), Vector3(-0.535, 0.06, 1.4), mat_yellow)    # Fiancata destra
+	_add_box(self, Vector3(1.06, 0.84, 0.18), Vector3(0.0, 0.05, -0.01), mat_yellow)    # Paratia posteriore
+	_add_box(self, Vector3(1.12, 0.82, 0.62), Vector3(0.0, -0.02, 2.59), mat_yellow)    # Paratia anteriore/cofano
+
 	_add_box(self, Vector3(0.95, 0.82, 1.5), Vector3(0.0, -0.10, 3.55), mat_yellow) # Cofano motore anteriore
 	_add_box(self, Vector3(0.75, 0.45, 0.45), Vector3(0.0, -0.10, 4.35), mat_dark)  # Griglia frontale motore
 	if stats.has_engine:
 		# Cilindri motore Boxer contrapposti (tipici del Piper J-3 Cub)
 		_add_box(self, Vector3(1.55, 0.28, 0.55), Vector3(0.0, -0.12, 3.85), mat_metal)
-	# Vetrate cabina ("Greenhouse" superiore e parabrezza inclinato)
-	_add_box(self, Vector3(1.08, 0.62, 2.2), Vector3(0.0, 0.62, 1.35), mat_glass)
-	_add_box(self, Vector3(1.04, 0.65, 0.75), Vector3(0.0, 0.48, 2.65), mat_glass, Vector3(32.0, 0.0, 0.0))
-	# Cono di coda rastremato + Striscia lampo nera Piper
+
+	# Vetrate cabina sottili + montanti tubolari ("Greenhouse" visibile da fuori e trasparente da dentro)
+	_add_mesh_box(self, Vector3(1.04, 0.62, 0.02), Vector3(0.0, 0.64, 2.28), mat_glass, Vector3(36.0, 0.0, 0.0)) # Parabrezza
+	for side in [-1.0, 1.0]:
+		_add_mesh_box(self, Vector3(0.02, 0.44, 1.88), Vector3(side * 0.53, 0.66, 1.15), mat_glass) # Vetro laterale
+		# Montanti A (parabrezza), B (centrale) e C (posteriore)
+		_add_mesh_box(self, Vector3(0.04, 0.62, 0.04), Vector3(side * 0.52, 0.64, 2.28), mat_dark, Vector3(36.0, 0.0, 0.0))
+		_add_mesh_box(self, Vector3(0.04, 0.46, 0.04), Vector3(side * 0.52, 0.66, 1.38), mat_dark)
+		_add_mesh_box(self, Vector3(0.04, 0.50, 0.04), Vector3(side * 0.52, 0.64, 0.26), mat_dark, Vector3(-18.0, 0.0, 0.0))
+		_add_mesh_box(self, Vector3(0.04, 0.04, 1.92), Vector3(side * 0.52, 0.87, 1.14), mat_dark) # Longherone tetto
+	_add_mesh_box(self, Vector3(1.06, 0.04, 0.04), Vector3(0.0, 0.87, 2.08), mat_dark) # Traversa superiore parabrezza
+	_add_mesh_box(self, Vector3(1.04, 0.46, 0.02), Vector3(0.0, 0.64, 0.22), mat_glass, Vector3(-18.0, 0.0, 0.0)) # Lunotto post.
+
+	# Cono di coda rastremato + Strisce lampo nere Piper sui due fianchi esterni
 	var tail_z: float = -stats.tail_distance
 	var rear_len: float = abs(tail_z) + 0.3
 	_add_box(self, Vector3(0.82, 0.78, rear_len * 0.55), Vector3(0.0, -0.02, -1.3), mat_yellow)
 	_add_box(self, Vector3(0.48, 0.56, rear_len * 0.55), Vector3(0.0, 0.04, tail_z * 0.68), mat_yellow)
-	_add_box(self, Vector3(1.18, 0.14, 4.2), Vector3(0.0, -0.05, 0.6), mat_dark)
+	_add_mesh_box(self, Vector3(0.02, 0.14, 4.2), Vector3(0.585, -0.05, 0.6), mat_dark)
+	_add_mesh_box(self, Vector3(0.02, 0.14, 4.2), Vector3(-0.585, -0.05, 0.6), mat_dark)
+
+	# 1b. INTERNO COCKPIT COZY PIPER (Cruscotto in legno, strumenti 3D, cloche, manetta, sedile)
+	_build_cockpit(mat_dark, mat_metal)
 
 	# 2. ELICA ANTERIORE ANIMATA + DISCO DI MOTION BLUR (solo se l'aereo ha un motore)
 	if stats.has_engine:
@@ -202,3 +222,120 @@ func build(stats: PlaneData, wheel_positions: Array[Vector3]) -> void:
 		smoke.scale_amount_min = 0.6
 		smoke.scale_amount_max = 1.4
 		w_holder.add_child(smoke)
+
+func _add_mesh_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = sz
+	mesh.material = mat
+	mi.mesh = mesh
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+func _add_mesh_cyl(parent: Node3D, rad: float, h: float, pos: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO, segs: int = 16) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = rad
+	mesh.bottom_radius = rad
+	mesh.height = h
+	mesh.radial_segments = segs
+	mesh.rings = 1
+	mesh.material = mat
+	mi.mesh = mesh
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+func _add_cockpit_gauge(parent: Node3D, pos: Vector3, rad: float, mat_bezel: Material, mat_face: Material, mat_needle: Material, needle_name: String) -> void:
+	_add_mesh_cyl(parent, rad + 0.008, 0.014, pos, mat_bezel, Vector3(90.0, 0.0, 0.0), 16)
+	_add_mesh_cyl(parent, rad, 0.016, pos + Vector3(0.0, 0.0, -0.003), mat_face, Vector3(90.0, 0.0, 0.0), 16)
+	var pivot := Node3D.new()
+	pivot.name = needle_name
+	pivot.position = pos + Vector3(0.0, 0.0, -0.014)
+	parent.add_child(pivot)
+	_add_mesh_box(pivot, Vector3(0.006, rad * 0.78, 0.004), Vector3(0.0, rad * 0.32, 0.0), mat_needle)
+	_add_mesh_cyl(pivot, 0.008, 0.008, Vector3.ZERO, mat_bezel, Vector3(90.0, 0.0, 0.0), 10)
+
+func _build_cockpit(mat_dark: Material, mat_metal: Material) -> void:
+	var cockpit := Node3D.new()
+	cockpit.name = "CockpitInterior"
+	add_child(cockpit)
+
+	var mat_wood := _make_mat(Color(0.36, 0.21, 0.11), 0.55, 0.04)
+	var mat_fabric := _make_mat(Color(0.76, 0.70, 0.56), 0.85, 0.0)
+	var mat_leather := _make_mat(Color(0.34, 0.20, 0.12), 0.72, 0.02)
+	var mat_carpet := _make_mat(Color(0.16, 0.15, 0.14), 0.92, 0.0)
+	var mat_brass := _make_mat(Color(0.74, 0.60, 0.28), 0.35, 0.65)
+	var mat_dial := _make_mat(Color(0.06, 0.07, 0.09), 0.40, 0.10)
+	var mat_needle := _make_mat(Color(0.98, 0.96, 0.90), 0.30, 0.0)
+	var mat_red_knob := _make_mat(Color(0.84, 0.16, 0.14), 0.35, 0.08)
+	var mat_sky_att := _make_mat(Color(0.20, 0.54, 0.86), 0.45, 0.0)
+	var mat_gnd_att := _make_mat(Color(0.48, 0.32, 0.16), 0.55, 0.0)
+
+	# Punto di vista pilota (Prima Persona)
+	var cam_mount := Marker3D.new()
+	cam_mount.name = "CockpitCameraMount"
+	cam_mount.position = Vector3(0.0, 0.66, 1.12)
+	cockpit.add_child(cam_mount)
+
+	# Rivestimenti interni (tappetino, pareti in tela beige)
+	_add_mesh_box(cockpit, Vector3(0.96, 0.02, 2.20), Vector3(0.0, -0.325, 1.18), mat_carpet)
+	for side in [-1.0, 1.0]:
+		_add_mesh_box(cockpit, Vector3(0.02, 0.72, 2.25), Vector3(side * 0.485, 0.06, 1.15), mat_fabric)
+		_add_mesh_box(cockpit, Vector3(0.06, 0.05, 2.25), Vector3(side * 0.48, 0.44, 1.15), mat_leather) # Bracciolo/bordo
+
+	# Cruscotto in legno caldo + palpebra antiriflesso superiore
+	_add_mesh_box(cockpit, Vector3(0.98, 0.38, 0.07), Vector3(0.0, 0.25, 2.20), mat_wood)
+	_add_mesh_box(cockpit, Vector3(0.88, 0.28, 0.02), Vector3(0.0, 0.26, 2.16), mat_dark)
+	_add_mesh_box(cockpit, Vector3(1.02, 0.05, 0.22), Vector3(0.0, 0.45, 2.24), mat_dark)
+
+	# Bussola magnetica sopra la palpebra
+	_add_mesh_cyl(cockpit, 0.042, 0.055, Vector3(0.0, 0.505, 2.22), mat_dark, Vector3.ZERO, 14)
+	_add_mesh_cyl(cockpit, 0.032, 0.012, Vector3(0.0, 0.505, 2.185), mat_dial, Vector3(90.0, 0.0, 0.0), 12)
+	_add_mesh_box(cockpit, Vector3(0.005, 0.030, 0.004), Vector3(0.0, 0.505, 2.176), mat_needle)
+
+	# 4 Strumenti analogici 3D sul cruscotto (da sinistra +X a destra -X: ASI, Orizzonte, ALT, RPM)
+	_add_cockpit_gauge(cockpit, Vector3(0.30, 0.28, 2.15), 0.062, mat_brass, mat_dial, mat_needle, "CockpitNeedleASI")
+	_add_cockpit_gauge(cockpit, Vector3(-0.10, 0.28, 2.15), 0.062, mat_brass, mat_dial, mat_needle, "CockpitNeedleALT")
+	_add_cockpit_gauge(cockpit, Vector3(-0.30, 0.28, 2.15), 0.058, mat_brass, mat_dial, mat_needle, "CockpitNeedleRPM")
+
+	# Orizzonte artificiale 3D animato (posizionato a x = +0.10)
+	_add_mesh_cyl(cockpit, 0.072, 0.016, Vector3(0.10, 0.28, 2.15), mat_brass, Vector3(90.0, 0.0, 0.0), 16)
+	var att_ball := Node3D.new()
+	att_ball.name = "CockpitAttitudeBall"
+	att_ball.position = Vector3(0.10, 0.28, 2.142)
+	cockpit.add_child(att_ball)
+	_add_mesh_box(att_ball, Vector3(0.10, 0.05, 0.008), Vector3(0.0, 0.025, 0.0), mat_sky_att)
+	_add_mesh_box(att_ball, Vector3(0.10, 0.05, 0.008), Vector3(0.0, -0.025, 0.0), mat_gnd_att)
+	_add_mesh_box(att_ball, Vector3(0.10, 0.006, 0.012), Vector3.ZERO, mat_needle)
+	# Riferimento fisso centrale dell'orizzonte
+	_add_mesh_box(cockpit, Vector3(0.055, 0.007, 0.005), Vector3(0.10, 0.28, 2.132), mat_red_knob)
+
+	# Cloche centrale animata (CockpitStick)
+	var stick := Node3D.new()
+	stick.name = "CockpitStick"
+	stick.position = Vector3(0.0, -0.31, 1.66)
+	cockpit.add_child(stick)
+	_add_mesh_cyl(stick, 0.016, 0.44, Vector3(0.0, 0.22, 0.0), mat_metal, Vector3.ZERO, 10)
+	_add_mesh_cyl(stick, 0.024, 0.13, Vector3(0.0, 0.44, 0.0), mat_dark, Vector3.ZERO, 10)
+	_add_mesh_cyl(stick, 0.014, 0.018, Vector3(0.0, 0.51, 0.0), mat_red_knob, Vector3.ZERO, 10)
+
+	# Manetta laterale sinistra animata (CockpitThrottle, lato +X tipico Piper J-3)
+	_add_mesh_box(cockpit, Vector3(0.05, 0.10, 0.20), Vector3(0.45, 0.14, 1.82), mat_dark)
+	var thr_piv := Node3D.new()
+	thr_piv.name = "CockpitThrottle"
+	thr_piv.position = Vector3(0.43, 0.14, 1.82)
+	cockpit.add_child(thr_piv)
+	_add_mesh_cyl(thr_piv, 0.008, 0.16, Vector3(0.0, 0.08, 0.0), mat_metal, Vector3.ZERO, 8)
+	_add_mesh_cyl(thr_piv, 0.022, 0.045, Vector3(-0.018, 0.16, 0.0), mat_red_knob, Vector3(0.0, 0.0, 90.0), 10)
+
+	# Pedaliera timone
+	for side in [-1.0, 1.0]:
+		_add_mesh_box(cockpit, Vector3(0.08, 0.14, 0.02), Vector3(side * 0.18, -0.22, 2.18), mat_metal, Vector3(-18.0, 0.0, 0.0))
+
+	# Sedile pilota in pelle (dietro la telecamera)
+	_add_mesh_box(cockpit, Vector3(0.56, 0.09, 0.50), Vector3(0.0, -0.26, 1.08), mat_leather)
+	_add_mesh_box(cockpit, Vector3(0.54, 0.62, 0.09), Vector3(0.0, 0.06, 0.80), mat_leather, Vector3(-10.0, 0.0, 0.0))

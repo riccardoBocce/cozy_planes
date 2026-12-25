@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://maps/island/island_data.tres" id="2_default_map"]
 [ext_resource type="Resource" uid="uid://bptwcp0v2cqq1" path="res://aircraft/data/default_plane.tres" id="3_default_plane"]
 [ext_resource type="PackedScene" path="res://ui/flight_hud.tscn" id="5_flight_hud"]
+[ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="6_pause_menu"]
 
 [node name="Main" type="Node3D" unique_id=533918900]
 script = ExtResource("1_main")
@@ -11,3 +12,5 @@ default_map = ExtResource("2_default_map")
 default_plane = ExtResource("3_default_plane")
 
 [node name="FlightHUD" parent="." unique_id=1216254802 instance=ExtResource("5_flight_hud")]
+
+[node name="PauseMenu" parent="." instance=ExtResource("6_pause_menu")]

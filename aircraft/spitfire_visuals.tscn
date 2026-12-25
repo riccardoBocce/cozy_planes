@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://aircraft/procedural_spitfire_visuals.gd" id="1_spit_vis"]
+
+[node name="SpitfireVisuals" type="Node3D"]
+script = ExtResource("1_spit_vis")

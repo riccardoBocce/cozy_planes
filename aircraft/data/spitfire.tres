@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="PlaneData" format=3]
+
+[ext_resource type="Script" uid="uid://1ywvwulmlp82" path="res://aircraft/plane_data.gd" id="1_planedata"]
+[ext_resource type="PackedScene" path="res://aircraft/spitfire_visuals.tscn" id="2_spit_vis"]
+[ext_resource type="PackedScene" path="res://audio/merlin_audio.tscn" id="3_merlin_audio"]
+
+[resource]
+script = ExtResource("1_planedata")
+plane_name = "Spitfire Mk.IX"
+description = "Caccia storico RAF ad ala ellittica con motore V12 Merlin: veloce, agile e reattivo, con carrello biciclo classico."
+visual_scene = ExtResource("2_spit_vis")
+engine_audio_scene = ExtResource("3_merlin_audio")
+wing_span = 11.2
+wing_height = -0.35
+aspect_ratio = 5.6
+oswald_efficiency = 0.88
+dihedral_deg = 6.0
+incidence_deg = 2.0
+tail_distance = 5.4
+flap_max_deg = 5.5
+flap_drag_factor = 0.0014
+flap_cp_shift = 0.2
+flap_speed = 0.9
+ground_effect_boost = 0.25
+main_gear_x = 1.15
+main_gear_y = -1.45
+main_gear_z = 1.35
+aux_gear_y = -0.78
+aux_gear_z = -5.0
+suspension_travel = 0.36
+suspension_stiffness = 48.0
+suspension_damping = 5.0
+suspension_rebound_ratio = 1.85
+wheel_lateral_grip = 9.0
+wheel_brake_power = 2.4
+ground_steer_power = 2.0
+has_retractable_gear = true
+retractable_aux_gear = false
+gear_retract_speed = 0.25
+gear_drag_factor = 0.00022
+stall_angle_deg = 16.5
+stall_transition_deg = 4.5
+stall_drag_factor = 0.04
+stall_buffet_strength = 0.12
+aileron_max_deg = 8.5
+elevator_max_deg = 11.0
+rudder_max_deg = 16.0
+tail_efficiency = 0.92
+fin_efficiency = 0.36
+control_smoothness = 10.5
+high_speed_control_scale = 0.35
+thrust_model = 1
+cruise_speed = 52.0
+cruise_thrust = 1.45
+max_thrust = 7.2
+prop_max_speed_ratio = 2.2
+throttle_rate = 0.5
+inertia_pitch = 10.5
+inertia_yaw = 16.0
+inertia_roll = 5.2
+empty_mass_kg = 2300.0
+fuel_density_kg_per_l = 0.72
+max_fuel = 380.0
+fuel_consumption_idle = 0.06
+fuel_consumption_max = 0.45
+refuel_rate = 45.0
+base_fov = 74.0
+boost_fov = 92.0
+cockpit_camera_offset = Vector3(0, 0.67, -0.02)
+cockpit_fov = 76.0

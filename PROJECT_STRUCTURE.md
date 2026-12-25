@@ -96,7 +96,8 @@ cozy-planes/
 | :--- | :--- | :--- |
 | `throttle_up` / `throttle_down` | `Shift`, `Spazio` / `Ctrl` | `R1`, `A` / `L1`, `B` |
 | `brake` | `B` *(o `throttle_down` a 0%)* | `throttle_down` a 0% |
-| `flaps_extend` / `flaps_retract` | `F` / `V` | `X`, `D-Pad Giù` / `Y`, `D-Pad Su` |
+| `flaps_extend` / `flaps_retract` | `F` / `V` | `D-Pad Giù` / `D-Pad Su` |
+| `toggle_gear` | `G` | `X` / `Quadrato` |
 | `pitch_up` / `pitch_down` | `S`, `Giù` / `W`, `Su` | Stick Sx Y (indietro / avanti) |
 | `roll_left` / `roll_right` | `A`, `Sx` / `D`, `Dx` | Stick Sx X |
 | `rudder_left` / `rudder_right` | `Q` / `E` | `L2` / `R2` |

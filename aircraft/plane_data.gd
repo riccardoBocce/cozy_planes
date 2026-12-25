@@ -45,6 +45,10 @@ const ThrustModels := preload("res://aircraft/thrust_models.gd")
 @export var wheel_lateral_grip: float = 8.5     # Tenuta laterale pneumatici (impedisce di pattinare di traverso)
 @export var wheel_brake_power: float = 1.6      # Decelerazione freni sulle 2 ruote principali (m/s² per ruota)
 @export var ground_steer_power: float = 2.2     # Sensibilità dello sterzo del ruotino a terra con L2/R2
+@export var has_retractable_gear: bool = false  # Abilita carrello retraibile (tasto G / toggle_gear)
+@export var retractable_aux_gear: bool = false  # True se anche la terza ruota (muso/coda) si ritrae
+@export var gear_retract_speed: float = 0.25    # Velocità corsa carrello 0..1 al secondo (0.25 = 4s idraulico)
+@export var gear_drag_factor: float = 0.0005    # Drag parassita aggiuntivo a carrello esteso
 
 @export_group("Stallo Aerodinamico")
 @export var stall_angle_deg: float = 15.0       # Angolo d'attacco critico oltre cui il flusso si stacca
@@ -95,3 +99,11 @@ const ThrustModels := preload("res://aircraft/thrust_models.gd")
 @export var horizon_stabilization: float = 0.5
 @export var pitch_stabilization: float = 0.25
 @export var yaw_stabilization: float = 0.18
+@export var camera_max_look_deg: float = 90.0
+
+@export_group("Visuale Cockpit (Prima Persona)")
+@export var cockpit_camera_offset: Vector3 = Vector3(0.0, 0.66, 1.10) # Fallback se manca CockpitCameraMount
+@export var cockpit_fov: float = 74.0
+@export var cockpit_max_yaw_deg: float = 115.0
+@export var cockpit_max_pitch_up_deg: float = 65.0
+@export var cockpit_max_pitch_down_deg: float = 40.0
