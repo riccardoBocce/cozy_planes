@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="PlaneData" format=3 uid="uid://bptwcp0v2cqq1"]
+
+[ext_resource type="Script" uid="uid://1ywvwulmlp82" path="res://aircraft/plane_data.gd" id="1_planedata"]
+
+[resource]
+script = ExtResource("1_planedata")
+dihedral_deg = 3.0
+incidence_deg = 2.5

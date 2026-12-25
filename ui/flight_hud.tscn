@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/flight_hud.gd" id="1_flight_hud"]
+[ext_resource type="Script" uid="uid://bpr5r2jliltnk" path="res://ui/flight_instruments.gd" id="2_instruments"]
+
+[node name="FlightHUD" type="CanvasLayer"]
+script = ExtResource("1_flight_hud")
+
+[node name="FlightInstruments" type="Control" parent="."]
+custom_minimum_size = Vector2(116, 560)
+layout_mode = 3
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 16.0
+offset_top = -280.0
+offset_right = 132.0
+offset_bottom = 280.0
+grow_vertical = 2
+script = ExtResource("2_instruments")

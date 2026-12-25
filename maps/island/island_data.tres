@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MapData" format=3]
+
+[ext_resource type="Script" path="res://maps/map_data.gd" id="1_map_data"]
+[ext_resource type="PackedScene" uid="uid://swe4vaeelqgn" path="res://maps/island/island.tscn" id="2_island_scene"]
+
+[resource]
+script = ExtResource("1_map_data")
+map_name = "Isola Cozy"
+description = "Arcipelago con pista in terra battuta, piste in asfalto e stazione di rifornimento."
+map_scene = ExtResource("2_island_scene")

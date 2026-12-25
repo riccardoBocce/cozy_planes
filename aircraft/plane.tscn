@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://cfc322a2024q7" path="res://aircraft/plane.gd" id="1_plane_script"]
+[ext_resource type="Resource" uid="uid://bptwcp0v2cqq1" path="res://aircraft/data/default_plane.tres" id="2_plane_stats"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_plane"]
+size = Vector3(0.4, 0.2, 0.4)
+
+[node name="Plane" type="CharacterBody3D"]
+script = ExtResource("1_plane_script")
+stats = ExtResource("2_plane_stats")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_plane")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="."]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 2.4, -14.5)
+
+[node name="Camera3D" type="Camera3D" parent="SpringArm3D"]

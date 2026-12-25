@@ -1,0 +1,111 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://props/refuel_zone.gd" id="1_script"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_refuel"]
+height = 5.0
+radius = 8.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pad"]
+albedo_color = Color(0.24, 0.25, 0.27, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_border"]
+albedo_color = Color(0.92, 0.75, 0.18, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pump"]
+albedo_color = Color(0.80, 0.22, 0.18, 1)
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dial"]
+albedo_color = Color(0.95, 0.93, 0.86, 1)
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lamp"]
+albedo_color = Color(1, 0.92, 0.65, 1)
+emission_enabled = true
+emission = Color(1, 0.82, 0.40, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cone"]
+albedo_color = Color(0.95, 0.45, 0.10, 1)
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stripe"]
+albedo_color = Color(0.95, 0.95, 0.95, 1)
+roughness = 0.5
+
+[node name="RefuelStation" type="Area3D"]
+script = ExtResource("1_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+shape = SubResource("CylinderShape3D_refuel")
+
+[node name="PadBase" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+radius = 8.0
+height = 0.04
+sides = 32
+material = SubResource("StandardMaterial3D_pad")
+
+[node name="PadBorder" type="CSGTorus3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
+inner_radius = 7.6
+outer_radius = 8.0
+sides = 32
+ring_sides = 6
+material = SubResource("StandardMaterial3D_border")
+
+[node name="CenterFuelH" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+size = Vector3(4.0, 0.02, 1.0)
+material = SubResource("StandardMaterial3D_border")
+
+[node name="PumpStation" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6.0)
+
+[node name="PumpBody" type="CSGBox3D" parent="PumpStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+size = Vector3(1.1, 2.2, 0.8)
+material = SubResource("StandardMaterial3D_pump")
+
+[node name="PumpDial" type="CSGBox3D" parent="PumpStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.42)
+size = Vector3(0.7, 0.5, 0.05)
+material = SubResource("StandardMaterial3D_dial")
+
+[node name="PumpRoof" type="CSGBox3D" parent="PumpStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 0)
+size = Vector3(1.3, 0.15, 1.0)
+material = SubResource("StandardMaterial3D_pump")
+
+[node name="GlobeLamp" type="CSGSphere3D" parent="PumpStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+radius = 0.35
+radial_segments = 16
+rings = 8
+material = SubResource("StandardMaterial3D_lamp")
+
+[node name="StationLight" type="OmniLight3D" parent="PumpStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+light_color = Color(1, 0.88, 0.65, 1)
+light_energy = 2.0
+omni_range = 14.0
+
+[node name="Cone1" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.45, 4.5)
+radius = 0.28
+height = 0.7
+cone = true
+sides = 12
+material = SubResource("StandardMaterial3D_cone")
+
+[node name="Cone2" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.45, 4.5)
+radius = 0.28
+height = 0.7
+cone = true
+sides = 12
+material = SubResource("StandardMaterial3D_cone")
